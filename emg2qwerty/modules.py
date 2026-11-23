@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 import torch
 from torch import nn
+from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
 
 class SpectrogramNorm(nn.Module):
@@ -167,6 +168,36 @@ class MultiBandRotationInvariantMLP(nn.Module):
             mlp(_input) for mlp, _input in zip(self.mlps, inputs_per_band)
         ]
         return torch.stack(outputs_per_band, dim=self.stack_dim)
+
+
+class BiLSTMEncoder(nn.Module):
+    """Encode time-major features with one bidirectional LSTM layer."""
+
+    def __init__(self, input_size: int, hidden_size: int) -> None:
+        super().__init__()
+        self.lstm = nn.LSTM(input_size, hidden_size, bidirectional=True)
+
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        
+        # if input_lengths is None, pass it directly to nn.LSTM
+        if input_lengths is None:
+            outputs, state = self.lstm(inputs)
+            hidden_state, cell_state = state
+            return outputs
+        
+        # if input_lengths is provided, pack the input
+        packed = pack_padded_sequence(inputs, input_lengths.cpu(), enforce_sorted=False)
+        
+        # Pass the packed input into LSTM
+        outputs, state = self.lstm(packed)
+        hidden_state, cell_state = state
+        
+        # Pad the output
+        outputs, output_lengths = pad_packed_sequence(outputs, total_length=inputs.size(0))
+        
+        return outputs
 
 
 class TDSConv2dBlock(nn.Module):
