@@ -192,23 +192,25 @@ class BiLSTMEncoder(nn.Module):
     def forward(
         self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
     ) -> torch.Tensor:
-        
+
         # if input_lengths is None, pass it directly to nn.LSTM
         if input_lengths is None:
             outputs, state = self.lstm(inputs)
             hidden_state, cell_state = state
             return outputs
-        
+
         # if input_lengths is provided, pack the input
         packed = pack_padded_sequence(inputs, input_lengths.cpu(), enforce_sorted=False)
-        
+
         # Pass the packed input into LSTM
         outputs, state = self.lstm(packed)
         hidden_state, cell_state = state
-        
+
         # Pad the output
-        outputs, output_lengths = pad_packed_sequence(outputs, total_length=inputs.size(0))
-        
+        outputs, output_lengths = pad_packed_sequence(
+            outputs, total_length=inputs.size(0)
+        )
+
         return outputs
 
 

@@ -327,11 +327,11 @@ class TDSBiLSTMCTCModule(_BaseCTCModule):
         block_channels: Sequence[int],
         kernel_width: int,
         hidden_size: int,
-        num_layers: int,
         dropout: float,
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        num_layers: int = 2,
         skip_connection: bool = False,
     ) -> None:
         super().__init__(decoder)
@@ -349,10 +349,13 @@ class TDSBiLSTMCTCModule(_BaseCTCModule):
             block_channels=block_channels,
             kernel_width=kernel_width,
         )
-        self.pre_rnn_dropout = nn.Dropout(dropout)
+
+        self.tds_dropout = nn.Dropout(dropout)
+
         self.encoder = BiLSTMEncoder(
             num_features, hidden_size, num_layers=num_layers, dropout=dropout
         )
+
         # Linear A: logits from the BiLSTM output
         self.lstm_head = nn.Sequential(
             nn.Dropout(dropout),
@@ -378,8 +381,9 @@ class TDSBiLSTMCTCModule(_BaseCTCModule):
             T_diff = inputs.shape[0] - features.shape[0]
             lengths = (input_lengths - T_diff).clamp(min=1)
 
-        encoded_features = self.encoder(self.pre_rnn_dropout(features), lengths)
+        encoded_features = self.encoder(self.tds_dropout(features), lengths)
         logits = self.lstm_head(encoded_features)  # (T_out, N, num_classes)
+
         if self.skip_head is not None:
             logits = logits + self.skip_head(features)
         return self.log_softmax(logits)
