@@ -173,9 +173,21 @@ class MultiBandRotationInvariantMLP(nn.Module):
 class BiLSTMEncoder(nn.Module):
     """Encode time-major features with one bidirectional LSTM layer."""
 
-    def __init__(self, input_size: int, hidden_size: int) -> None:
+    def __init__(
+        self,
+        input_size: int,
+        hidden_size: int,
+        num_layers: int = 1,
+        dropout: float = 0.0,
+    ) -> None:
         super().__init__()
-        self.lstm = nn.LSTM(input_size, hidden_size, bidirectional=True)
+        self.lstm = nn.LSTM(
+            input_size,
+            hidden_size,
+            num_layers=num_layers,
+            dropout=dropout if num_layers > 1 else 0.0,
+            bidirectional=True,
+        )
 
     def forward(
         self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None

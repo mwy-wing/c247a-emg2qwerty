@@ -1,0 +1,7 @@
+# @package _global_
+defaults:
+  - bilstm_ctc
+  - _self_
+
+module:
+  conv_kernel_size: 5

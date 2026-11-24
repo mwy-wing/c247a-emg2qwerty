@@ -295,6 +295,7 @@ class BiLSTMCTCModule(_BaseCTCModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        conv_kernel_size: int | None = None,
     ) -> None:
         super().__init__(decoder)
         self.save_hyperparameters()
@@ -303,6 +304,11 @@ class BiLSTMCTCModule(_BaseCTCModule):
 
         self.frontend = nn.Sequential(
             *self._make_spectrogram_layers(in_features, mlp_features)
+        )
+        self.temporal_conv = (
+            nn.Conv1d(num_features, num_features, conv_kernel_size, padding="same")
+            if conv_kernel_size is not None
+            else None
         )
         self.encoder = BiLSTMEncoder(num_features, hidden_size)
         self.classifier = nn.Sequential(
@@ -314,5 +320,79 @@ class BiLSTMCTCModule(_BaseCTCModule):
         self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
     ) -> torch.Tensor:
         features = self.frontend(inputs)
+        if self.temporal_conv is not None:
+            if input_lengths is not None:
+                positions = torch.arange(features.size(0), device=features.device)
+                padding = positions[:, None] >= input_lengths.to(features.device)
+                features = features.masked_fill(padding.unsqueeze(-1), 0)
+            features = self.temporal_conv(features.permute(1, 2, 0))
+            features = torch.relu(features).permute(2, 0, 1)
         encoded_features = self.encoder(features, input_lengths)
         return self.classifier(encoded_features)
+
+
+##### TDS conv front-end + stacked BiLSTM back-end (CNN+RNN hybrid) #####
+class TDSBiLSTMCTCModule(_BaseCTCModule):
+    def __init__(
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        block_channels: Sequence[int],
+        kernel_width: int,
+        hidden_size: int,
+        num_layers: int,
+        dropout: float,
+        optimizer: DictConfig,
+        lr_scheduler: DictConfig,
+        decoder: DictConfig,
+        skip_connection: bool = False,
+    ) -> None:
+        super().__init__(decoder)
+        self.save_hyperparameters()
+
+        num_features = self.NUM_BANDS * mlp_features[-1]
+        num_classes = charset().num_classes
+
+        # (T, N, bands=2, C=16, freq) -> (T, N, num_features)
+        self.frontend = nn.Sequential(
+            *self._make_spectrogram_layers(in_features, mlp_features)
+        )
+        self.tds = TDSConvEncoder(
+            num_features=num_features,
+            block_channels=block_channels,
+            kernel_width=kernel_width,
+        )
+        self.pre_rnn_dropout = nn.Dropout(dropout)
+        self.encoder = BiLSTMEncoder(
+            num_features, hidden_size, num_layers=num_layers, dropout=dropout
+        )
+        # Linear A: logits from the BiLSTM output
+        self.lstm_head = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(2 * hidden_size, num_classes),
+        )
+
+        ##### Residual skip: TDS features -> logits (linear B) #####
+        self.skip_head = None
+        if skip_connection:
+            self.skip_head = nn.Linear(num_features, num_classes)
+            nn.init.zeros_(self.lstm_head[-1].weight)
+            nn.init.zeros_(self.lstm_head[-1].bias)
+
+        self.log_softmax = nn.LogSoftmax(dim=-1)
+
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        features = self.tds(self.frontend(inputs))  # (T_out, N, num_features)
+
+        lengths = None
+        if input_lengths is not None:
+            T_diff = inputs.shape[0] - features.shape[0]
+            lengths = (input_lengths - T_diff).clamp(min=1)
+
+        encoded_features = self.encoder(self.pre_rnn_dropout(features), lengths)
+        logits = self.lstm_head(encoded_features)  # (T_out, N, num_classes)
+        if self.skip_head is not None:
+            logits = logits + self.skip_head(features)
+        return self.log_softmax(logits)
