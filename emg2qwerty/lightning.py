@@ -295,7 +295,6 @@ class BiLSTMCTCModule(_BaseCTCModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
-        conv_kernel_size: int | None = None,
     ) -> None:
         super().__init__(decoder)
         self.save_hyperparameters()
@@ -304,11 +303,6 @@ class BiLSTMCTCModule(_BaseCTCModule):
 
         self.frontend = nn.Sequential(
             *self._make_spectrogram_layers(in_features, mlp_features)
-        )
-        self.temporal_conv = (
-            nn.Conv1d(num_features, num_features, conv_kernel_size, padding="same")
-            if conv_kernel_size is not None
-            else None
         )
         self.encoder = BiLSTMEncoder(num_features, hidden_size)
         self.classifier = nn.Sequential(
@@ -320,13 +314,6 @@ class BiLSTMCTCModule(_BaseCTCModule):
         self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
     ) -> torch.Tensor:
         features = self.frontend(inputs)
-        if self.temporal_conv is not None:
-            if input_lengths is not None:
-                positions = torch.arange(features.size(0), device=features.device)
-                padding = positions[:, None] >= input_lengths.to(features.device)
-                features = features.masked_fill(padding.unsqueeze(-1), 0)
-            features = self.temporal_conv(features.permute(1, 2, 0))
-            features = torch.relu(features).permute(2, 0, 1)
         encoded_features = self.encoder(features, input_lengths)
         return self.classifier(encoded_features)
 
