@@ -1,0 +1,16 @@
+# @package _global_
+# Compare with BiLSTM h512 without context, using the same training budget.
+module:
+  _target_: emg2qwerty.gru.GRUCTCModule
+  in_features: 528
+  mlp_features: [384]
+  hidden_size: 512
+  num_layers: 1
+  dropout: 0.0
+  block_channels: []
+  skip_connection: false
+
+datamodule:
+  _target_: emg2qwerty.lightning.WindowedEMGDataModule
+  window_length: 8000
+  padding: [0, 0]
