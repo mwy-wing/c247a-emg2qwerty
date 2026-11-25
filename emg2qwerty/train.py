@@ -4,6 +4,7 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+import json
 import logging
 import os
 import pprint
@@ -98,7 +99,7 @@ def main(config: DictConfig):
 
     if config.train:
         # Check if a past checkpoint exists to resume training from
-        checkpoint_dir = Path.cwd().joinpath("checkpoints")
+        checkpoint_dir = Path(trainer.checkpoint_callback.dirpath)
         resume_from_checkpoint = utils.get_last_checkpoint(checkpoint_dir)
         if resume_from_checkpoint is not None:
             log.info(f"Resuming training from checkpoint {resume_from_checkpoint}")
@@ -114,14 +115,23 @@ def main(config: DictConfig):
     # Validate and test on the best checkpoint (if training), or on the
     # loaded `config.checkpoint` (otherwise)
     val_metrics = trainer.validate(module, datamodule)
-    test_metrics = trainer.test(module, datamodule)
+    test_metrics = (
+        trainer.test(module, datamodule) if config.evaluate_test else []
+    )
 
     results = {
         "val_metrics": val_metrics,
         "test_metrics": test_metrics,
-        "best_checkpoint": trainer.checkpoint_callback.best_model_path,
+        "test_evaluated": bool(config.evaluate_test),
+        "best_checkpoint": (
+            trainer.checkpoint_callback.best_model_path
+            if config.train else config.checkpoint
+        ),
     }
     pprint.pprint(results, sort_dicts=False)
+    results_path = Path(trainer.default_root_dir) / "results.json"
+    results_path.parent.mkdir(parents=True, exist_ok=True)
+    results_path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
