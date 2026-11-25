@@ -14,7 +14,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, InitVar
 from typing import Any, ClassVar
 
-import kenlm
+try:
+    import kenlm
+except ModuleNotFoundError as exc:
+    if exc.name != "kenlm":
+        raise
+    kenlm = None
 import numpy as np
 
 from emg2qwerty.charset import CharacterSet, charset
@@ -422,6 +427,11 @@ class CTCBeamDecoder(Decoder):
         # Initialize language model if provided
         self.lm: kenlm.Model | None = None
         if self.lm_path is not None:
+            if kenlm is None:
+                raise ImportError(
+                    "KenLM is required when lm_path is set. Install kenlm, "
+                    "or use decoder=ctc_greedy for decoding without a language model."
+                )
             self.lm = kenlm.Model(self.lm_path)
 
             # KenLM state corresponding to beginning-of-sentence token <s>, but
