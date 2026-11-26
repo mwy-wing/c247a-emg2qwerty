@@ -1,0 +1,21 @@
+{
+  "model": "bilstm_ctc",
+  "checkpoint": "best.ckpt",
+  "sha256": "8125a2e10c5f4a183886444223b22239a83192c6b5c47345f6f5e0e3b3dbedb6",
+  "bytes": 30726751,
+  "source_run": "logs/2026-11-23/19-23-40_bilstm_ctc",
+  "source_checkpoint": "epoch=39-step=19200.ckpt",
+  "selection_metric": "val/CER",
+  "selection_mode": "min",
+  "val_metrics": {
+    "val/loss": 0.9722113013267517,
+    "val/CER": 30.948162078857422,
+    "val/IER": 3.3451483249664307,
+    "val/DER": 10.057598114013672,
+    "val/SER": 17.545413970947266
+  },
+  "test_evaluated": false,
+  "config": "config.yaml",
+  "config_note": "Original training recipe; dataset.root changed to portable ./data. No weights or training settings changed.",
+  "checkpoint_type": "Full Lightning checkpoint; checkpoint= loads model weights, not an exact optimizer/scheduler resume."
+}
