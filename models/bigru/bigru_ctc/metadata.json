@@ -1,0 +1,31 @@
+{
+  "model": "bigru_ctc",
+  "checkpoint": "best.ckpt",
+  "sha256": "b6e230b6de073d23e3630f8895ff181d3e9aeea16ae1e56a97945f286e60e4c2",
+  "bytes": 53377059,
+  "source_run": "bigru-40ep",
+  "source_checkpoint": "epoch=38-step=18720.ckpt",
+  "epoch": 38,
+  "global_step": 18720,
+  "training_overrides": [
+    "model=bigru_ctc",
+    "trainer.max_epochs=40",
+    "batch_size=8"
+  ],
+  "selection_metric": "val/CER",
+  "selection_mode": "min",
+  "val_metrics": {
+    "val/loss": 0.9114307165145874,
+    "val/CER": 28.777137756347656,
+    "val/IER": 3.212228536605835,
+    "val/DER": 8.108108520507812,
+    "val/SER": 17.45680046081543
+  },
+  "test_evaluated": false,
+  "config": "config.yaml",
+  "config_note": "Original training recipe; dataset.root changed to portable ${hydra:runtime.cwd}/data. No weights or training settings changed.",
+  "checkpoint_note": "ModelCheckpoint callback paths made relative to the run directory; state_dict is bit-identical to the original.",
+  "checkpoint_type": "Full Lightning checkpoint; checkpoint= loads model weights, not an exact optimizer/scheduler resume.",
+  "trained_with": "torch 2.11.0+cu130, pytorch-lightning 1.8.6, RTX 5080 (load with TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 on torch>=2.6)",
+  "note": "BiGRU only (no TDS), hidden 512, 40 epochs, batch_size 8."
+}
