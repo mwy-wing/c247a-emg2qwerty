@@ -4,6 +4,7 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+import math
 from collections.abc import Sequence
 
 import torch
@@ -212,6 +213,155 @@ class BiLSTMEncoder(nn.Module):
         )
 
         return outputs
+
+
+class SinusoidalPositionalEncoding(nn.Module):
+    """Adds the fixed sinusoidal position encodings of "Attention Is All You
+    Need, Vaswani et al" (https://arxiv.org/abs/1706.03762) to time-first
+    inputs of shape (T, N, d_model).
+
+    Args:
+        d_model (int): Feature dimension of the inputs. Must be even.
+        max_len (int): Longest sequence the encodings are precomputed for.
+    """
+
+    def __init__(self, d_model: int, max_len: int) -> None:
+        super().__init__()
+        assert d_model % 2 == 0, "d_model must be even for sinusoidal encodings"
+
+        position = torch.arange(max_len, dtype=torch.float32).unsqueeze(1)
+        div_term = torch.exp(
+            torch.arange(0, d_model, 2, dtype=torch.float32)
+            * (-math.log(10_000.0) / d_model)
+        )
+        pe = torch.zeros(max_len, 1, d_model)
+        pe[:, 0, 0::2] = torch.sin(position * div_term)
+        pe[:, 0, 1::2] = torch.cos(position * div_term)
+        # Not stored in checkpoints since it is fully determined by the args.
+        self.register_buffer("pe", pe, persistent=False)
+
+    def forward(self, inputs: torch.Tensor) -> torch.Tensor:
+        T = inputs.shape[0]  # (T, N, d_model)
+        if T > self.pe.shape[0]:
+            raise ValueError(
+                f"Sequence length {T} exceeds max_len {self.pe.shape[0]} "
+                "of the position encodings"
+            )
+        return inputs + self.pe[:T].to(inputs.dtype)
+
+
+class TransformerEncoder(nn.Module):
+    """Encode time-major features with a stack of pre-norm Transformer encoder
+    layers (multi-head self-attention + feed-forward, Vaswani et al).
+
+    Inputs of shape (T, N, input_size) are projected to ``d_model`` features
+    and given sinusoidal position encodings. Frames at or beyond each batch
+    entry's length are padding and are excluded from attention through a key
+    padding mask. Returns a tensor of shape (T, N, d_model).
+
+    Self-attention cost grows quadratically with sequence length, so inputs
+    longer than ``chunk_length`` frames (such as entire sessions at test time)
+    are encoded in overlapping chunks: each chunk outputs its central
+    ``chunk_length - 2 * chunk_context`` frames and sees up to
+    ``chunk_context`` extra frames on each side as context. Training and
+    validation windows are shorter than ``chunk_length`` by default, so they
+    are encoded in one piece.
+
+    Args:
+        input_size (int): Feature dimension of the inputs.
+        d_model (int): Feature dimension inside the Transformer layers.
+        nhead (int): Number of attention heads. Must divide ``d_model``.
+        num_layers (int): Number of Transformer encoder layers.
+        dim_feedforward (int): Hidden size of each feed-forward block.
+        dropout (float): Dropout after the position encodings and inside the
+            Transformer layers. (default: 0.1)
+        chunk_length (int): Longest sequence encoded in one piece, which is
+            also the longest the position encodings cover. (default: 500)
+        chunk_context (int): Context frames on each side of a chunk.
+            (default: 100)
+    """
+
+    def __init__(
+        self,
+        input_size: int,
+        d_model: int,
+        nhead: int,
+        num_layers: int,
+        dim_feedforward: int,
+        dropout: float = 0.1,
+        chunk_length: int = 500,
+        chunk_context: int = 100,
+    ) -> None:
+        super().__init__()
+        assert chunk_context >= 0
+        assert (
+            chunk_length > 2 * chunk_context
+        ), "chunk_length must be greater than 2 * chunk_context"
+        self.chunk_length = chunk_length
+        self.chunk_context = chunk_context
+
+        self.input_proj = nn.Linear(input_size, d_model)
+        self.pos_encoding = SinusoidalPositionalEncoding(d_model, max_len=chunk_length)
+        self.dropout = nn.Dropout(dropout)
+
+        # Pre-norm layers (norm_first) train stably without a tailored
+        # learning rate warmup; they need a final LayerNorm on the output.
+        layer = nn.TransformerEncoderLayer(
+            d_model=d_model,
+            nhead=nhead,
+            dim_feedforward=dim_feedforward,
+            dropout=dropout,
+            activation="gelu",
+            norm_first=True,
+        )
+        self.layers = nn.TransformerEncoder(
+            layer,
+            num_layers=num_layers,
+            norm=nn.LayerNorm(d_model),
+            enable_nested_tensor=False,
+        )
+
+    def _encode(
+        self, inputs: torch.Tensor, padding_mask: torch.Tensor | None
+    ) -> torch.Tensor:
+        if padding_mask is not None:
+            # A batch entry whose frames are all padding would get NaN
+            # attention weights (softmax over no keys). Its outputs are
+            # ignored downstream, so let it attend to its padded frames.
+            all_padding = padding_mask.all(dim=1, keepdim=True)  # (N, 1)
+            padding_mask = padding_mask & ~all_padding
+
+        x = self.input_proj(inputs)  # (T, N, d_model)
+        x = self.dropout(self.pos_encoding(x))
+        return self.layers(x, src_key_padding_mask=padding_mask)
+
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        T = inputs.shape[0]  # (T, N, input_size)
+
+        padding_mask = None  # (N, T), True for padded frames
+        if input_lengths is not None:
+            steps = torch.arange(T, device=inputs.device)
+            padding_mask = steps[None, :] >= input_lengths.to(inputs.device)[:, None]
+
+        if T <= self.chunk_length:
+            return self._encode(inputs, padding_mask)
+
+        hop = self.chunk_length - 2 * self.chunk_context
+        outputs = []
+        for start in range(0, T, hop):
+            end = min(start + hop, T)
+            context_start = max(start - self.chunk_context, 0)
+            context_end = min(end + self.chunk_context, T)
+            chunk_mask = (
+                padding_mask[:, context_start:context_end]
+                if padding_mask is not None
+                else None
+            )
+            encoded = self._encode(inputs[context_start:context_end], chunk_mask)
+            outputs.append(encoded[start - context_start : end - context_start])
+        return torch.cat(outputs, dim=0)  # (T, N, d_model)
 
 
 class TDSConv2dBlock(nn.Module):

@@ -26,6 +26,7 @@ from emg2qwerty.modules import (
     MultiBandRotationInvariantMLP,
     SpectrogramNorm,
     TDSConvEncoder,
+    TransformerEncoder,
 )
 from emg2qwerty.transforms import Transform
 
@@ -383,6 +384,93 @@ class TDSBiLSTMCTCModule(_BaseCTCModule):
 
         encoded_features = self.encoder(self.tds_dropout(features), lengths)
         logits = self.lstm_head(encoded_features)  # (T_out, N, num_classes)
+
+        if self.skip_head is not None:
+            logits = logits + self.skip_head(features)
+        return self.log_softmax(logits)
+
+
+##### TDS conv front-end + Transformer back-end (CNN + self-attention hybrid) #####
+class TDSTransformerCTCModule(_BaseCTCModule):
+    """Same as `TDSBiLSTMCTCModule` with the BiLSTM replaced by a Transformer
+    encoder, so that the two sequence models can be compared directly."""
+
+    def __init__(
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        block_channels: Sequence[int],
+        kernel_width: int,
+        d_model: int,
+        nhead: int,
+        num_layers: int,
+        dim_feedforward: int,
+        dropout: float,
+        optimizer: DictConfig,
+        lr_scheduler: DictConfig,
+        decoder: DictConfig,
+        chunk_length: int = 500,
+        chunk_context: int = 100,
+        skip_connection: bool = False,
+    ) -> None:
+        super().__init__(decoder)
+        self.save_hyperparameters()
+
+        num_features = self.NUM_BANDS * mlp_features[-1]
+        num_classes = charset().num_classes
+
+        # (T, N, bands=2, C=16, freq) -> (T, N, num_features)
+        self.frontend = nn.Sequential(
+            *self._make_spectrogram_layers(in_features, mlp_features)
+        )
+        self.tds = TDSConvEncoder(
+            num_features=num_features,
+            block_channels=block_channels,
+            kernel_width=kernel_width,
+        )
+
+        self.tds_dropout = nn.Dropout(dropout)
+
+        # (T_out, N, num_features) -> (T_out, N, d_model)
+        self.encoder = TransformerEncoder(
+            input_size=num_features,
+            d_model=d_model,
+            nhead=nhead,
+            num_layers=num_layers,
+            dim_feedforward=dim_feedforward,
+            dropout=dropout,
+            chunk_length=chunk_length,
+            chunk_context=chunk_context,
+        )
+
+        # Logits from the Transformer output
+        self.transformer_head = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(d_model, num_classes),
+        )
+
+        # Residual skip: TDS features -> logits. With the Transformer head
+        # zero-initialized, training starts out as the plain TDS baseline.
+        self.skip_head = None
+        if skip_connection:
+            self.skip_head = nn.Linear(num_features, num_classes)
+            nn.init.zeros_(self.transformer_head[-1].weight)
+            nn.init.zeros_(self.transformer_head[-1].bias)
+
+        self.log_softmax = nn.LogSoftmax(dim=-1)
+
+    def forward(
+        self, inputs: torch.Tensor, input_lengths: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        features = self.tds(self.frontend(inputs))  # (T_out, N, num_features)
+
+        lengths = None
+        if input_lengths is not None:
+            T_diff = inputs.shape[0] - features.shape[0]
+            lengths = (input_lengths - T_diff).clamp(min=1)
+
+        encoded_features = self.encoder(self.tds_dropout(features), lengths)
+        logits = self.transformer_head(encoded_features)  # (T_out, N, num_classes)
 
         if self.skip_head is not None:
             logits = logits + self.skip_head(features)

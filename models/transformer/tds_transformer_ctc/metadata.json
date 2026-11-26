@@ -1,0 +1,32 @@
+{
+  "model": "tds_transformer_ctc",
+  "checkpoint": "best.ckpt",
+  "sha256": "f657ce7934a78fc23eafbb5fd902478e11d186178d7b82393230f0b4ed441dbc",
+  "bytes": 104212001,
+  "source_run": "tds-transformer-25ep",
+  "source_checkpoint": "epoch=23-step=2880.ckpt",
+  "epoch": 23,
+  "global_step": 2880,
+  "training_overrides": [
+    "model=tds_transformer_ctc",
+    "trainer.max_epochs=25",
+    "batch_size=32",
+    "++evaluate_test=false"
+  ],
+  "selection_metric": "val/CER",
+  "selection_mode": "min",
+  "val_metrics": {
+    "val/loss": 0.6827787756919861,
+    "val/CER": 19.251218795776367,
+    "val/IER": 2.1488702297210693,
+    "val/DER": 4.297740459442139,
+    "val/SER": 12.804608345031738
+  },
+  "test_evaluated": false,
+  "config": "config.yaml",
+  "config_note": "Original training recipe; dataset.root changed to portable ${hydra:runtime.cwd}/data. No weights or training settings changed.",
+  "checkpoint_note": "ModelCheckpoint callback paths made relative to the run directory; state_dict is bit-identical to the original.",
+  "checkpoint_type": "Full Lightning checkpoint; checkpoint= loads model weights, not an exact optimizer/scheduler resume.",
+  "trained_with": "torch 2.11.0+cu130, pytorch-lightning 1.8.6, RTX 5080 (load with TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 on torch>=2.6)",
+  "note": "TDS-CNN front-end + Transformer encoder (d_model 256, 4 heads, 4 layers, chunked attention 500/100), 25 epochs, same recipe as models/cnn+rnn/tds-bilstm-25-epochs.ckpt. Running it needs ++evaluate_test=false until base.yaml defines evaluate_test."
+}
