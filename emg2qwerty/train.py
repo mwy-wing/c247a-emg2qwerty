@@ -71,13 +71,20 @@ def main(config: DictConfig):
             decoder=config.decoder,
         )
 
+    # if num_train is specific, then train only on n session. approach d.
+    train_sessions = list(config.dataset.train)
+    if config.dataset.get("num_train") is not None:
+        train_sessions = train_sessions[: config.dataset.num_train]
+        
+    log.info(f"Configured to {len(train_sessions)} training sessions")
+
     # Instantiate LightningDataModule
     log.info(f"Instantiating LightningDataModule {config.datamodule}")
     datamodule = instantiate(
         config.datamodule,
         batch_size=config.batch_size,
         num_workers=config.num_workers,
-        train_sessions=_full_session_paths(config.dataset.train),
+        train_sessions=_full_session_paths(train_sessions),
         val_sessions=_full_session_paths(config.dataset.val),
         test_sessions=_full_session_paths(config.dataset.test),
         train_transform=_build_transform(config.transforms.train),
