@@ -162,16 +162,23 @@ class _BaseCTCModule(pl.LightningModule):
         )
 
     def _make_spectrogram_layers(
-        self, in_features: int, mlp_features: Sequence[int]
+        self,
+        in_features: int,
+        mlp_features: Sequence[int],
+        electrode_channels: int = 16,
+        rotation_offsets: Sequence[int] = (-1, 0, 1),
     ) -> tuple[nn.Module, ...]:
+        if not 1 <= electrode_channels <= self.ELECTRODE_CHANNELS:
+            raise ValueError("electrode_channels must be between 1 and 16 per wrist")
         return (
-            # (T, N, bands=2, C=16, freq)
-            SpectrogramNorm(channels=self.NUM_BANDS * self.ELECTRODE_CHANNELS),
+            # (T, N, bands=2, electrode_channels, freq)
+            SpectrogramNorm(channels=self.NUM_BANDS * electrode_channels),
             # (T, N, bands=2, mlp_features[-1])
             MultiBandRotationInvariantMLP(
                 in_features=in_features,
                 mlp_features=mlp_features,
                 num_bands=self.NUM_BANDS,
+                offsets=rotation_offsets,
             ),
             # (T, N, num_features)
             nn.Flatten(start_dim=2),
@@ -412,6 +419,8 @@ class TDSTransformerCTCModule(_BaseCTCModule):
         chunk_length: int = 500,
         chunk_context: int = 100,
         skip_connection: bool = False,
+        electrode_channels: int = 16,
+        rotation_offsets: Sequence[int] = (-1, 0, 1),
     ) -> None:
         super().__init__(decoder)
         self.save_hyperparameters()
@@ -419,9 +428,11 @@ class TDSTransformerCTCModule(_BaseCTCModule):
         num_features = self.NUM_BANDS * mlp_features[-1]
         num_classes = charset().num_classes
 
-        # (T, N, bands=2, C=16, freq) -> (T, N, num_features)
+        # (T, N, bands=2, electrode_channels, freq) -> (T, N, num_features)
         self.frontend = nn.Sequential(
-            *self._make_spectrogram_layers(in_features, mlp_features)
+            *self._make_spectrogram_layers(
+                in_features, mlp_features, electrode_channels, rotation_offsets
+            )
         )
         self.tds = TDSConvEncoder(
             num_features=num_features,

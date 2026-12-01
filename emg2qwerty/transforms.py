@@ -43,6 +43,19 @@ class ToTensor:
 
 
 @dataclass
+class SelectChannels:
+    indices: Sequence[int]
+    input_channels: int = 16
+
+    def __post_init__(self) -> None:
+        self.indices = tuple(self.indices)
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        indices = torch.tensor(self.indices, dtype=torch.long, device=tensor.device)
+        return tensor.index_select(-1, indices)
+
+
+@dataclass
 class Lambda:
     """Applies a custom lambda function as a transform.
 
