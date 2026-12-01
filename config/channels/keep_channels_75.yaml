@@ -1,0 +1,12 @@
+# @package _global_
+# 12 of 16 channels per wrist
+defaults:
+  - keep_channels
+  - _self_
+ 
+channels:
+  electrodes_per_wrist: 12
+  indices: [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14]
+
+module:
+  in_features: 396

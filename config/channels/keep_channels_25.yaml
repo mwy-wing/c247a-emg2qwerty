@@ -1,0 +1,11 @@
+# @package _global_
+defaults:
+  - keep_channels
+  - _self_
+
+channels:
+  electrodes_per_wrist: 4
+  indices: [0, 4, 8, 12]
+
+module:
+  in_features: 132

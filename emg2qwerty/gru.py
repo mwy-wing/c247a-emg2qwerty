@@ -16,8 +16,11 @@ class BiGRUEncoder(nn.Module):
     def __init__(self, input_size, hidden_size, num_layers=1, dropout=0.0):
         super().__init__()
         self.gru = nn.GRU(
-            input_size, hidden_size, num_layers=num_layers,
-            dropout=dropout if num_layers > 1 else 0.0, bidirectional=True,
+            input_size,
+            hidden_size,
+            num_layers=num_layers,
+            dropout=dropout if num_layers > 1 else 0.0,
+            bidirectional=True,
         )
 
     def forward(self, inputs, input_lengths=None):
@@ -25,9 +28,7 @@ class BiGRUEncoder(nn.Module):
             return self.gru(inputs)[0]
         if torch.any(input_lengths <= 0) or torch.any(input_lengths > inputs.size(0)):
             raise ValueError("GRU sequence lengths must be within [1, T].")
-        packed = pack_padded_sequence(
-            inputs, input_lengths.cpu(), enforce_sorted=False
-        )
+        packed = pack_padded_sequence(inputs, input_lengths.cpu(), enforce_sorted=False)
         outputs, _ = self.gru(packed)
         return pad_packed_sequence(outputs, total_length=inputs.size(0))[0]
 
@@ -52,16 +53,21 @@ class GRUCTCModule(_BaseCTCModule):
         block_channels: Sequence[int] = (),
         kernel_width: int = 32,
         skip_connection: bool = False,
+        electrode_channels: int = 16,
+        rotation_offsets: Sequence[int] = (-1, 0, 1),
     ):
         super().__init__(decoder)
         self.save_hyperparameters()
         num_features = self.NUM_BANDS * mlp_features[-1]
         self.frontend = nn.Sequential(
-            *self._make_spectrogram_layers(in_features, mlp_features)
+            *self._make_spectrogram_layers(
+                in_features, mlp_features, electrode_channels, rotation_offsets
+            )
         )
         self.tds = (
             TDSConvEncoder(num_features, block_channels, kernel_width)
-            if len(block_channels) else nn.Identity()
+            if len(block_channels)
+            else nn.Identity()
         )
         self.dropout = nn.Dropout(dropout)
         self.encoder = BiGRUEncoder(num_features, hidden_size, num_layers, dropout)
