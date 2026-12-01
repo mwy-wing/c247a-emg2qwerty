@@ -1,0 +1,9 @@
+# @package _global_
+defaults:
+  - log_spectrogram
+  - _self_
+
+# Experiment (b): disable only spectrogram masking. Keep rotation and jitter.
+specaug:
+  n_time_masks: 0
+  n_freq_masks: 0
