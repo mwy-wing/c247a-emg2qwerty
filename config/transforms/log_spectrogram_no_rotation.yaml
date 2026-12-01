@@ -1,0 +1,12 @@
+# @package _global_
+# Experiment (b): leave out band rotation only. Keep jitter and SpecAugment.
+defaults:
+  - log_spectrogram
+  - _self_
+
+transforms:
+  train:
+    - ${to_tensor}
+    - ${temporal_jitter}
+    - ${logspec}
+    - ${specaug}

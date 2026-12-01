@@ -1,0 +1,20 @@
+# @package _global_
+# Experiment (b): new augmentation. All default augmentations plus a random
+# per-electrode amplitude gain (log-uniform in [1/1.5, 1.5]) applied to the raw
+# EMG before the spectrogram, simulating electrode impedance changes.
+defaults:
+  - log_spectrogram
+  - _self_
+
+channel_gain:
+  _target_: emg2qwerty.transforms.RandomChannelGain
+  max_gain: 1.5
+
+transforms:
+  train:
+    - ${to_tensor}
+    - ${channel_gain}
+    - ${band_rotation}
+    - ${temporal_jitter}
+    - ${logspec}
+    - ${specaug}

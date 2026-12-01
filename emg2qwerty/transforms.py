@@ -155,6 +155,35 @@ class TemporalAlignmentJitter:
 
 
 @dataclass
+class RandomChannelGain:
+    """Multiplies every electrode channel of the raw EMG by an independent
+    random gain drawn log-uniformly from ``[1 / max_gain, max_gain]``.
+
+    This simulates changes in electrode-skin contact impedance (e.g. sweat,
+    band tightness) between and within sessions. After the log-spectrogram,
+    a gain ``g`` becomes an additive offset of ``2 * log10(g)`` on that
+    channel, which the model must learn to ignore. The input must be of shape
+    (T, ..., C); gains are sampled per element of the non-time dimensions,
+    i.e. per band and channel for the (T, bands, C) output of ``ToTensor``.
+
+    Args:
+        max_gain (float): Maximum amplitude gain, must be >= 1.
+            ``max_gain=1`` is the identity. (default: 1.5)
+    """
+
+    max_gain: float = 1.5
+
+    def __post_init__(self) -> None:
+        assert self.max_gain >= 1.0
+
+    def __call__(self, tensor: torch.Tensor) -> torch.Tensor:
+        log_max = float(np.log(self.max_gain))
+        log_gain = np.random.uniform(-log_max, log_max, size=tensor.shape[1:])
+        gain = torch.as_tensor(np.exp(log_gain), dtype=tensor.dtype)
+        return tensor * gain
+
+
+@dataclass
 class LogSpectrogram:
     """Creates log10-scaled spectrogram from an EMG signal. In the case of
     multi-channeled signal, the channels are treated independently.

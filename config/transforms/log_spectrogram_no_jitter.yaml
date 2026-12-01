@@ -1,0 +1,13 @@
+# @package _global_
+# Experiment (b): leave out left/right temporal alignment jitter only.
+# Keep band rotation and SpecAugment.
+defaults:
+  - log_spectrogram
+  - _self_
+
+transforms:
+  train:
+    - ${to_tensor}
+    - ${band_rotation}
+    - ${logspec}
+    - ${specaug}

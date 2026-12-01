@@ -1,0 +1,244 @@
+{
+  "subject": 89335547,
+  "subset_seed": 1501,
+  "method": "Sort session names within each month; shuffle each month with one random.Random(1501), in month order. Select prefixes with fixed month quotas; preserve official order in YAML.",
+  "quotas": {
+    "12.5": {
+      "2021-06": 1,
+      "2021-07": 1
+    },
+    "25": {
+      "2021-06": 3,
+      "2021-07": 1
+    },
+    "50": {
+      "2021-06": 5,
+      "2021-07": 3
+    }
+  },
+  "official_config_sha256_canonical_json": "432d5db6c705ca714514651f029926044e5a8300faa8170fa7538b3b3ec10203",
+  "selection_uses_validation_scores": false,
+  "fraction_definition": "Fraction of training sessions, not an exact fraction of recording time.",
+  "validation_sessions": [
+    "2021-06-04-1622862148-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f"
+  ],
+  "test_sessions": [
+    "2021-06-02-1622682789-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f"
+  ],
+  "subsets": {
+    "12.5": {
+      "session_count": 2,
+      "duration_minutes": 32.279646662871045,
+      "windows_8000": 483,
+      "sessions": [
+        {
+          "session": "2021-07-22-1627004019-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.922270246346793,
+          "samples": 1790654,
+          "windows_8000": 223
+        },
+        {
+          "session": "2021-06-05-1622885888-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 17.35737641652425,
+          "samples": 2081497,
+          "windows_8000": 260
+        }
+      ]
+    },
+    "25": {
+      "session_count": 4,
+      "duration_minutes": 67.31076755523682,
+      "windows_8000": 1009,
+      "sessions": [
+        {
+          "session": "2021-06-02-1622681518-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 18.069471752643587,
+          "samples": 2177296,
+          "windows_8000": 272
+        },
+        {
+          "session": "2021-07-22-1627004019-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.922270246346793,
+          "samples": 1790654,
+          "windows_8000": 223
+        },
+        {
+          "session": "2021-06-05-1622885888-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 17.35737641652425,
+          "samples": 2081497,
+          "windows_8000": 260
+        },
+        {
+          "session": "2021-06-05-1622889105-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 16.961649139722187,
+          "samples": 2035536,
+          "windows_8000": 254
+        }
+      ]
+    },
+    "50": {
+      "session_count": 8,
+      "duration_minutes": 129.67862495978673,
+      "windows_8000": 1944,
+      "sessions": [
+        {
+          "session": "2021-06-02-1622681518-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 18.069471752643587,
+          "samples": 2177296,
+          "windows_8000": 272
+        },
+        {
+          "session": "2021-07-22-1627003020-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 15.145978685220083,
+          "samples": 1817501,
+          "windows_8000": 227
+        },
+        {
+          "session": "2021-07-22-1627004019-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.922270246346793,
+          "samples": 1790654,
+          "windows_8000": 223
+        },
+        {
+          "session": "2021-06-05-1622885888-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 17.35737641652425,
+          "samples": 2081497,
+          "windows_8000": 260
+        },
+        {
+          "session": "2021-06-05-1622889105-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 16.961649139722187,
+          "samples": 2035536,
+          "windows_8000": 254
+        },
+        {
+          "session": "2021-06-04-1622861066-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.928824277718862,
+          "samples": 1797829,
+          "windows_8000": 224
+        },
+        {
+          "session": "2021-07-22-1627001995-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.54655587275823,
+          "samples": 1745579,
+          "windows_8000": 218
+        },
+        {
+          "session": "2021-06-05-1622884635-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 17.746498568852743,
+          "samples": 2129575,
+          "windows_8000": 266
+        }
+      ]
+    },
+    "100": {
+      "session_count": 16,
+      "duration_minutes": 256.0031539400419,
+      "windows_8000": 3835,
+      "sessions": [
+        {
+          "session": "2021-06-03-1622765527-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 16.05517480770747,
+          "samples": 1926629,
+          "windows_8000": 240
+        },
+        {
+          "session": "2021-06-02-1622681518-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 18.069471752643587,
+          "samples": 2177296,
+          "windows_8000": 272
+        },
+        {
+          "session": "2021-06-04-1622863166-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.921638711293538,
+          "samples": 1790567,
+          "windows_8000": 223
+        },
+        {
+          "session": "2021-07-22-1627003020-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 15.145978685220083,
+          "samples": 1817501,
+          "windows_8000": 227
+        },
+        {
+          "session": "2021-07-21-1626916256-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 15.131066922346749,
+          "samples": 1815705,
+          "windows_8000": 226
+        },
+        {
+          "session": "2021-07-22-1627004019-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.922270246346793,
+          "samples": 1790654,
+          "windows_8000": 223
+        },
+        {
+          "session": "2021-06-05-1622885888-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 17.35737641652425,
+          "samples": 2081497,
+          "windows_8000": 260
+        },
+        {
+          "session": "2021-06-02-1622679967-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 19.80758270025253,
+          "samples": 2376900,
+          "windows_8000": 297
+        },
+        {
+          "session": "2021-06-03-1622764398-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 15.610409605503083,
+          "samples": 1873215,
+          "windows_8000": 234
+        },
+        {
+          "session": "2021-07-21-1626917264-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.66287310918172,
+          "samples": 1759523,
+          "windows_8000": 219
+        },
+        {
+          "session": "2021-06-05-1622889105-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 16.961649139722187,
+          "samples": 2035536,
+          "windows_8000": 254
+        },
+        {
+          "session": "2021-06-03-1622766673-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 15.617070436477661,
+          "samples": 1874040,
+          "windows_8000": 234
+        },
+        {
+          "session": "2021-06-04-1622861066-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.928824277718862,
+          "samples": 1797829,
+          "windows_8000": 224
+        },
+        {
+          "session": "2021-07-22-1627001995-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.54655587275823,
+          "samples": 1745579,
+          "windows_8000": 218
+        },
+        {
+          "session": "2021-06-05-1622884635-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 17.746498568852743,
+          "samples": 2129575,
+          "windows_8000": 266
+        },
+        {
+          "session": "2021-07-21-1626915176-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+          "duration_minutes": 14.518712687492371,
+          "samples": 1745149,
+          "windows_8000": 218
+        }
+      ]
+    }
+  },
+  "config_names": {
+    "12.5": "single_user_12",
+    "25": "single_user_25",
+    "50": "single_user_50",
+    "100": "single_user"
+  }
+}
