@@ -7,6 +7,7 @@ released checkpoints in ``models/**/metadata.json``. Writes to ``--out``:
     summary.md               mean +- std over seeds per (model, experiment, recipe)
     released_checkpoints.md  table of models/**/metadata.json (if present)
     data_efficiency.png/pdf  val CER vs minutes of training data   (direction d)
+    channels.png/pdf         val CER vs electrodes kept per wrist  (direction c)
     augmentation.png/pdf     val CER per augmentation setting      (direction b)
     error_breakdown.png/pdf  insertion / deletion / substitution split
 
@@ -69,11 +70,15 @@ def subset_minutes() -> dict[str, float]:
             if k in names}
 
 
-def experiment_name(user: str, transforms: str) -> str:
-    for name, (u, t, _) in EXPERIMENTS.items():
-        if (u, t) == (user, transforms):
+def experiment_name(user: str, transforms: str, channels: str | None = None) -> str:
+    for name, (u, t, _, *extra) in EXPERIMENTS.items():
+        overrides = extra[0] if extra else []
+        ch = next((o.split("=", 1)[1] for o in overrides
+                   if o.startswith("+channels=")), None)
+        if (u, t, ch) == (user, transforms, channels):
             return name
-    return f"custom:{user}/{transforms}"
+    suffix = f"/{channels}" if channels else ""
+    return f"custom:{user}/{transforms}{suffix}"
 
 
 def trainable_params(ckpt: Path) -> int | None:
@@ -111,12 +116,14 @@ def scan_runs(include_smoke: bool, with_params: bool) -> list[dict]:
         best_name = PureWindowsPath(best).name if best else ""
         epoch_match = re.search(r"epoch=(\d+)", best_name)
         user, transforms = choices.get("user"), choices.get("transforms")
+        channels = choices.get("channels")
         row = {
             "run": rel,
             "model": choices.get("model"),
-            "experiment": experiment_name(user, transforms),
+            "experiment": experiment_name(user, transforms, channels),
             "user": user,
             "transforms": transforms,
+            "channels": channels or "",
             "train_minutes": round(minutes.get(user, math.nan), 2),
             "epochs": trainer.get("max_epochs"),
             "batch_size": cfg.get("batch_size"),
@@ -126,6 +133,8 @@ def scan_runs(include_smoke: bool, with_params: bool) -> list[dict]:
                 (results_path.stat().st_mtime - config_path.stat().st_mtime) / 60, 1),
             "decoder": choices.get("decoder"),
             "test_evaluated": bool(results.get("test_evaluated")),
+            "kind": "train" if cfg.get("train", True) else "eval",
+            "checkpoint": "" if cfg.get("train", True) else str(cfg.get("checkpoint")),
         }
         for m in METRICS:
             row[f"val_{m}"] = val.get(f"val/{m}")
@@ -161,6 +170,8 @@ def scan_released(with_params: bool) -> list[dict]:
 def summarize(rows: list[dict]) -> list[dict]:
     groups = defaultdict(list)
     for r in rows:
+        if r["kind"] != "train":
+            continue
         groups[(r["model"], r["experiment"], r["epochs"], r["batch_size"], r["decoder"])].append(r)
     out = []
     for (model, exp, epochs, bs, decoder), rs in sorted(groups.items(), key=str):
@@ -203,6 +214,16 @@ def write_tables(rows, summary, released, out: Path) -> None:
             f"| {s['batch_size']} | {s['n_seeds']} | {params} | "
             + " | ".join(fmt(s[f"val_{m}"], s[f"val_{m}_std"]) for m in METRICS)
             + f" | {fmt(s['test_CER'], s['test_CER_std'])} | {fmt(s['wall_minutes'], digits=0)} |")
+    evals = [r for r in rows if r["kind"] == "eval"]
+    if evals:
+        lines += ["", "# Evaluation-only runs (train=False; final test numbers)", "",
+                  "| Model | Decoder | Checkpoint | Val CER | Test CER | Test IER "
+                  "| Test DER | Test SER |",
+                  "|---|---|---|---:|---:|---:|---:|---:|"]
+        for r in evals:
+            lines.append(f"| {r['model']} | {r['decoder']} | {r['checkpoint']} "
+                         f"| {fmt(r['val_CER'])} | "
+                         + " | ".join(fmt(r[f"test_{m}"]) for m in METRICS) + " |")
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     if released:
         lines = ["# Released checkpoints (models/**/metadata.json)", "",
@@ -237,7 +258,7 @@ def plot_data_efficiency(summary, out, plt) -> None:
     curves = defaultdict(dict)  # (model, aug) -> minutes -> entry
     for s in summary:
         exp = s["experiment"]
-        if exp in ("baseline", "data50", "data25", "data12"):
+        if exp in ("baseline", "data75", "data50", "data25", "data12"):
             aug = "default aug."
         elif exp in ("no_aug", "data25_no_aug", "data12_no_aug"):
             aug = "no aug."
@@ -272,6 +293,39 @@ def plot_data_efficiency(summary, out, plt) -> None:
     style_axes(ax)
     ax.legend(frameon=False, fontsize=7.5, loc="upper right")
     save(fig, out, "data_efficiency")
+    plt.close(fig)
+
+
+CHANNELS = {"chan100": 16, "chan75": 12, "chan50": 8, "chan25": 4}  # electrodes per wrist
+
+
+def plot_channels(summary, out, plt) -> None:
+    curves = defaultdict(dict)  # (model, epochs, batch) -> electrodes per band -> entry
+    for s in summary:
+        if s["experiment"] in CHANNELS and s["val_CER"] is not None \
+                and s["decoder"] == "ctc_greedy":
+            curves[(s["model"], s["epochs"], s["batch_size"])][CHANNELS[s["experiment"]]] = s
+    curves = {k: v for k, v in curves.items() if len(v) >= 2}
+    if not curves:
+        print("  [skip] channels: need >= 2 channel settings for some model")
+        return
+    fig, ax = plt.subplots(figsize=(5.2, 3.4))
+    for (model, epochs, bs), pts in sorted(curves.items(), key=str):
+        xs = sorted(pts)
+        ys = [pts[x]["val_CER"] for x in xs]
+        err = [pts[x]["val_CER_std"] or 0 for x in xs]
+        ax.errorbar(xs, ys, yerr=err if any(err) else None, color=color_for(model),
+                    lw=2, marker="o", ms=5, capsize=2,
+                    label=f"{model} ({epochs} ep, bs {bs})")
+    ticks = sorted({x for pts in curves.values() for x in pts})
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([f"{t} ({2 * t})" for t in ticks])
+    ax.set_xlabel("Electrodes kept per wrist (total), band rotation off")
+    ax.set_ylabel("Validation CER (%)")
+    ax.grid(axis="y", color=GRID, lw=0.8)
+    style_axes(ax)
+    ax.legend(frameon=False, fontsize=7.5, loc="upper right")
+    save(fig, out, "channels")
     plt.close(fig)
 
 
@@ -375,6 +429,7 @@ def main() -> None:
     plt.rcParams.update({"font.size": 9, "axes.titleweight": "regular",
                          "text.color": TEXT, "pdf.fonttype": 42})
     plot_data_efficiency(summary, args.out, plt)
+    plot_channels(summary, args.out, plt)
     plot_augmentation(summary, args.out, plt)
     plot_error_breakdown(summary, args.out, plt)
 

@@ -1,14 +1,16 @@
-"""Preview or explicitly launch experiments for course directions (b) and (d).
+"""Preview or explicitly launch experiments for course directions (b), (c) and (d).
 
 No training starts unless --run is passed. Uses the invoking Python environment.
 Several experiments (or groups such as ``b`` / ``d``) run one after another,
 each in its own directory under ``logs/ablations/`` (``logs/smoke/`` with
 --smoke). Test evaluation is always disabled here; do it once at the end on
-the models you selected with the validation set.
+the models you selected with the validation set. Channel-ablation (c) models
+must also be evaluated with their own ``+channels=`` config, because the
+electrode selection applies to validation and test inputs too.
 
 Examples (from the repository root):
-    python scripts/run_ablation.py --model tds_conv_ctc --experiment b d
-    python scripts/run_ablation.py --model tds_conv_ctc --experiment b d \\
+    python scripts/run_ablation.py --model tds_conv_ctc --experiment c d
+    python scripts/run_ablation.py --model tds_conv_ctc --experiment c d \\
         --data-root ./89335547 --run --skip-done
     python scripts/run_ablation.py --model tds_bigru_ctc --experiment baseline \\
         --data-root ./89335547 --smoke --run
@@ -23,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
-# name -> (user config, transforms config, description)
+# name -> (user config, transforms config, description[, extra Hydra overrides])
 EXPERIMENTS = {
     "baseline": ("single_user", "log_spectrogram", "100% data, default augmentation"),
     # (b) augmentation ablation, all on 100% data
@@ -32,7 +34,19 @@ EXPERIMENTS = {
     "no_rotation": ("single_user", "log_spectrogram_no_rotation", "without band rotation"),
     "no_jitter": ("single_user", "log_spectrogram_no_jitter", "without L/R temporal jitter"),
     "channel_gain": ("single_user", "log_spectrogram_channel_gain", "default + random channel gain"),
+    # (c) channel ablation with config/channels/: electrodes are removed (train, val
+    # and test) and band rotation is off in every run, including chan100, so the
+    # (c) curve is compared against chan100, not against baseline.
+    "chan100": ("single_user", "log_spectrogram", "16 of 16 electrodes per wrist, no rotation",
+                ["+channels=keep_channels"]),
+    "chan75": ("single_user", "log_spectrogram", "12 of 16 electrodes per wrist, no rotation",
+               ["+channels=keep_channels_75"]),
+    "chan50": ("single_user", "log_spectrogram", "8 of 16 electrodes per wrist, no rotation",
+               ["+channels=keep_channels_50"]),
+    "chan25": ("single_user", "log_spectrogram", "4 of 16 electrodes per wrist, no rotation",
+               ["+channels=keep_channels_25"]),
     # (d) training-data efficiency, default augmentation
+    "data75": ("single_user_75", "log_spectrogram", "75% of training sessions"),
     "data50": ("single_user_50", "log_spectrogram", "50% of training sessions"),
     "data25": ("single_user_25", "log_spectrogram", "25% of training sessions"),
     "data12": ("single_user_12", "log_spectrogram", "12.5% of training sessions"),
@@ -42,7 +56,8 @@ EXPERIMENTS = {
 }
 GROUPS = {
     "b": ["baseline", "no_aug", "no_specaug", "no_rotation", "no_jitter", "channel_gain"],
-    "d": ["baseline", "data50", "data25", "data12"],
+    "c": ["chan100", "chan75", "chan50", "chan25"],
+    "d": ["baseline", "data75", "data50", "data25", "data12"],
     "bxd": ["data25_no_aug", "data12_no_aug"],
 }
 
@@ -117,7 +132,8 @@ def main() -> None:
 
     failures = []
     for experiment in expand(args.experiment):
-        user, transforms, description = EXPERIMENTS[experiment]
+        user, transforms, description, *extra = EXPERIMENTS[experiment]
+        extra = extra[0] if extra else []
         key = f"{args.model}__{experiment}__{tag}"
         done = sorted(out_root.glob(f"*__{key}__*/results.json"))
         if args.skip_done and done:
@@ -135,6 +151,7 @@ def main() -> None:
             "decoder=ctc_greedy", "train=True", "checkpoint=null",
             "evaluate_test=False",
             f"hydra.run.dir={json.dumps(output_dir.as_posix(), ensure_ascii=False)}",
+            *extra,
             *args.override,
         ]
         if args.smoke:

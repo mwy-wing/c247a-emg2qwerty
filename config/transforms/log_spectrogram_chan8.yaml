@@ -1,0 +1,28 @@
+# @package _global_
+# Experiment (c): channel ablation. Keep 8 of 16 electrodes per band
+# (16 of 32 in total), evenly spaced around the wrist: [0, 2, 4, 6, 8, 10, 12, 14].
+# The mask is applied to train, val AND test inputs (evaluate with this config).
+# It comes after band rotation, so a rotated band still has only these electrodes.
+defaults:
+  - log_spectrogram
+  - _self_
+
+channel_mask:
+  _target_: emg2qwerty.transforms.ChannelMask
+  keep: [0, 2, 4, 6, 8, 10, 12, 14]
+
+transforms:
+  train:
+    - ${to_tensor}
+    - ${band_rotation}
+    - ${temporal_jitter}
+    - ${channel_mask}
+    - ${logspec}
+    - ${specaug}
+
+  val:
+    - ${to_tensor}
+    - ${channel_mask}
+    - ${logspec}
+
+  test: ${transforms.val}

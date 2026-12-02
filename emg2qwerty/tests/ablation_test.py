@@ -10,7 +10,7 @@ import torch
 from hydra import compose, initialize_config_dir
 from hydra.utils import instantiate
 
-from emg2qwerty.transforms import RandomChannelGain
+from emg2qwerty.transforms import RandomChannelGain, SelectChannels
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
@@ -26,14 +26,26 @@ def _sessions(entries):
     return [e["session"] for e in entries]
 
 
+def _targets(transforms):
+    return [t["_target_"].rsplit(".", 1)[-1] for t in transforms]
+
+
 def _train_targets(cfg):
-    return [t["_target_"].rsplit(".", 1)[-1] for t in cfg.transforms.train]
+    return _targets(cfg.transforms.train)
+
+
+def _experiment_overrides(name):
+    user, transforms, _, *extra = EXPERIMENTS[name]
+    return [f"user={user}", f"transforms={transforms}", *(extra[0] if extra else [])]
+
+
+CHANNEL_EXPERIMENTS = {"chan100": 16, "chan75": 12, "chan50": 8, "chan25": 4}
 
 
 @pytest.mark.parametrize("name", list(EXPERIMENTS))
 def test_experiment_configs_compose(name):
-    user, transforms, _ = EXPERIMENTS[name]
-    cfg = _compose([f"user={user}", f"transforms={transforms}", "model=tds_conv_ctc"])
+    user = EXPERIMENTS[name][0]
+    cfg = _compose(_experiment_overrides(name) + ["model=tds_conv_ctc"])
     official = _compose([])
     # Validation/test never change, and never leak into training.
     assert _sessions(cfg.dataset.val) == _sessions(official.dataset.val)
@@ -42,9 +54,19 @@ def test_experiment_configs_compose(name):
     assert train <= set(_sessions(official.dataset.train))
     assert not train & set(_sessions(cfg.dataset.val) + _sessions(cfg.dataset.test))
     assert cfg.user == user
-    # Val/test transforms are identical to the default pipeline.
-    assert cfg.transforms.val == official.transforms.val
-    assert cfg.transforms.test == official.transforms.test
+    if name in CHANNEL_EXPERIMENTS:
+        # Channel ablation selects electrodes in val/test too; rotation is off.
+        k = CHANNEL_EXPERIMENTS[name]
+        assert _targets(cfg.transforms.val) == ["ToTensor", "SelectChannels", "LogSpectrogram"]
+        assert cfg.transforms.test == cfg.transforms.val
+        assert "ForEach" not in _train_targets(cfg)
+        assert len(cfg.channels.indices) == cfg.module.electrode_channels == k
+        assert cfg.module.in_features == 33 * k
+        assert list(cfg.module.rotation_offsets) == [0]
+    else:
+        # Val/test transforms are identical to the default pipeline.
+        assert cfg.transforms.val == official.transforms.val
+        assert cfg.transforms.test == official.transforms.test
 
 
 def test_subsets_are_nested_and_match_json():
@@ -56,6 +78,33 @@ def test_subsets_are_nested_and_match_json():
         assert previous <= set(train)
         previous = set(train)
     assert len(previous) == 16
+
+
+def test_channel_subsets_are_nested():
+    keeps = [set(_compose(_experiment_overrides(n)).channels.indices)
+             for n in ("chan25", "chan50", "chan75", "chan100")]
+    assert all(a < b for a, b in zip(keeps, keeps[1:]))
+
+
+@pytest.mark.parametrize("model", ["tds_conv_ctc", "tds_bigru_ctc", "tds_transformer_ctc",
+                                   "tds_bilstm_ctc", "bigru_ctc", "bilstm_ctc"])
+def test_every_model_runs_with_fewer_electrodes(model):
+    torch.set_num_threads(2)
+    cfg = _compose(_experiment_overrides("chan50") + [f"model={model}"])
+    module = instantiate(cfg.module, optimizer=cfg.optimizer,
+                         lr_scheduler=cfg.lr_scheduler, decoder=cfg.decoder,
+                         _recursive_=False)
+    inputs = torch.randn(140, 2, 2, 8, 33)  # (T, N, bands, 8 electrodes, freq)
+    out = module(inputs, torch.tensor([140, 135]))
+    assert out.shape[1:] == (2, 99)  # (T_out, N, classes)
+
+
+def test_select_channels_end_to_end():
+    from emg2qwerty.transforms import LogSpectrogram
+    x = torch.randn(4000, 2, 16)
+    y = SelectChannels(indices=[0, 4, 8, 12])(x)
+    torch.testing.assert_close(y, x[..., [0, 4, 8, 12]])
+    assert LogSpectrogram()(y).shape[1:] == (2, 4, 33)
 
 
 @pytest.mark.parametrize("transforms, expected", [

@@ -268,6 +268,8 @@ class TDSConvCTCModule(_BaseCTCModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        electrode_channels: int = 16,
+        rotation_offsets: Sequence[int] = (-1, 0, 1),
     ) -> None:
         super().__init__(decoder)
         self.save_hyperparameters()
@@ -275,9 +277,11 @@ class TDSConvCTCModule(_BaseCTCModule):
         num_features = self.NUM_BANDS * mlp_features[-1]
 
         # Model
-        # inputs: (T, N, bands=2, electrode_channels=16, freq)
+        # inputs: (T, N, bands=2, electrode_channels, freq)
         self.model = nn.Sequential(
-            *self._make_spectrogram_layers(in_features, mlp_features),
+            *self._make_spectrogram_layers(
+                in_features, mlp_features, electrode_channels, rotation_offsets
+            ),
             TDSConvEncoder(
                 num_features=num_features,
                 block_channels=block_channels,
@@ -303,6 +307,8 @@ class BiLSTMCTCModule(_BaseCTCModule):
         optimizer: DictConfig,
         lr_scheduler: DictConfig,
         decoder: DictConfig,
+        electrode_channels: int = 16,
+        rotation_offsets: Sequence[int] = (-1, 0, 1),
     ) -> None:
         super().__init__(decoder)
         self.save_hyperparameters()
@@ -310,7 +316,9 @@ class BiLSTMCTCModule(_BaseCTCModule):
         num_features = self.NUM_BANDS * mlp_features[-1]
 
         self.frontend = nn.Sequential(
-            *self._make_spectrogram_layers(in_features, mlp_features)
+            *self._make_spectrogram_layers(
+                in_features, mlp_features, electrode_channels, rotation_offsets
+            )
         )
         self.encoder = BiLSTMEncoder(num_features, hidden_size)
         self.classifier = nn.Sequential(
@@ -341,6 +349,8 @@ class TDSBiLSTMCTCModule(_BaseCTCModule):
         decoder: DictConfig,
         num_layers: int = 2,
         skip_connection: bool = False,
+        electrode_channels: int = 16,
+        rotation_offsets: Sequence[int] = (-1, 0, 1),
     ) -> None:
         super().__init__(decoder)
         self.save_hyperparameters()
@@ -348,9 +358,11 @@ class TDSBiLSTMCTCModule(_BaseCTCModule):
         num_features = self.NUM_BANDS * mlp_features[-1]
         num_classes = charset().num_classes
 
-        # (T, N, bands=2, C=16, freq) -> (T, N, num_features)
+        # (T, N, bands=2, electrode_channels, freq) -> (T, N, num_features)
         self.frontend = nn.Sequential(
-            *self._make_spectrogram_layers(in_features, mlp_features)
+            *self._make_spectrogram_layers(
+                in_features, mlp_features, electrode_channels, rotation_offsets
+            )
         )
         self.tds = TDSConvEncoder(
             num_features=num_features,
