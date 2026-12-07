@@ -14,7 +14,24 @@
     "val/DER": 7.332742691040039,
     "val/SER": 16.4377498626709
   },
-  "test_evaluated": false,
+  "test_evaluated": true,
+  "test_metrics": {
+    "test/loss": 0.8396114110946655,
+    "test/CER": 27.534038543701172,
+    "test/IER": 3.17700457572937,
+    "test/DER": 6.613356590270996,
+    "test/SER": 17.74367904663086
+  },
+  "test_evaluation": {
+    "date": "2026-12-03",
+    "test_session": "2021-06-02-1622682789-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+    "command": "train=False ++evaluate_test=true trainer.accelerator=cpu",
+    "decoder": "ctc_greedy",
+    "input": "whole test session at once (batch_size 1, no windowing), as in WindowedEMGDataModule.test_dataloader",
+    "device": "CPU (cuDNN LSTM/GRU rejects the full-session sequence with CUDNN_STATUS_NOT_SUPPORTED)",
+    "val_CER_recheck": 26.84980010986328,
+    "software": "torch 2.11.0+cu130, pytorch-lightning 1.8.6"
+  },
   "config": "config.yaml",
   "config_note": "Original training recipe; dataset.root changed to portable ./data. No weights or training settings changed.",
   "checkpoint_type": "Full Lightning checkpoint; checkpoint= loads model weights, not an exact optimizer/scheduler resume."

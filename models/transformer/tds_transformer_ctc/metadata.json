@@ -22,7 +22,24 @@
     "val/DER": 4.297740459442139,
     "val/SER": 12.804608345031738
   },
-  "test_evaluated": false,
+  "test_evaluated": true,
+  "test_metrics": {
+    "test/loss": 0.6788989901542664,
+    "test/CER": 19.515884399414062,
+    "test/IER": 1.9883294105529785,
+    "test/DER": 3.1986167430877686,
+    "test/SER": 14.328938484191895
+  },
+  "test_evaluation": {
+    "date": "2026-12-03",
+    "test_session": "2021-06-02-1622682789-keystrokes-dca-study@1-0efbe614-9ae6-4131-9192-4398359b4f5f",
+    "command": "train=False ++evaluate_test=true",
+    "decoder": "ctc_greedy",
+    "input": "whole test session at once (batch_size 1, no windowing), as in WindowedEMGDataModule.test_dataloader",
+    "device": "GPU (RTX 5080)",
+    "val_CER_recheck": 19.251218795776367,
+    "software": "torch 2.11.0+cu130, pytorch-lightning 1.8.6"
+  },
   "config": "config.yaml",
   "config_note": "Original training recipe; dataset.root changed to portable ${hydra:runtime.cwd}/data. No weights or training settings changed.",
   "checkpoint_note": "ModelCheckpoint callback paths made relative to the run directory; state_dict is bit-identical to the original.",
